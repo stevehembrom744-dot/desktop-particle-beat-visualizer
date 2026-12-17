@@ -1,0 +1,283 @@
+--- a/modules/background/Visualiser.qml
++++ b/modules/background/Visualiser.qml
+@@ -82,6 +82,11 @@
+         }
+     }
+ 
++    ParticleField {
++        anchors.fill: parent
++        active: root.shouldBeActive && ParticleVisualizerSettings.particleVisualizerEnabled
++    }
++
+     Behavior on offset {
+         Anim {}
+     }
+--- a/modules/nexus/pages/WallpaperAndStyle.qml
++++ b/modules/nexus/pages/WallpaperAndStyle.qml
+@@ -15,6 +15,25 @@
+     id: root
+ 
+     title: Tr.tr("Wallpaper & style")
++
++    readonly property string particleMovementName: {
++        if (ParticleVisualizerSettings.particleMovement === "snow")
++            return Tr.tr("Snowfall");
++        if (ParticleVisualizerSettings.particleMovement === "fire")
++            return Tr.tr("Fire rise");
++        return Tr.tr("Random drift");
++    }
++    readonly property string particleAppearanceName: {
++        if (ParticleVisualizerSettings.particleAppearance === "snowflake")
++            return Tr.tr("Snowflakes");
++        if (ParticleVisualizerSettings.particleAppearance === "hearts")
++            return Tr.tr("Hearts");
++        if (ParticleVisualizerSettings.particleAppearance === "stars")
++            return Tr.tr("Stars");
++        if (ParticleVisualizerSettings.particleAppearance === "binary")
++            return Tr.tr("0 and 1");
++        return Tr.tr("Dots");
++    }
+ 
+     ColumnLayout {
+         anchors.horizontalCenter: parent.horizontalCenter
+@@ -191,10 +210,239 @@
+         ToggleRow {
+             Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+ 
+-            last: true
+             text: Tr.tr("Dark theme")
+             checked: !Colours.light
+             onToggled: Colours.setMode(checked ? "dark" : "light")
+         }
++
++        SectionHeader {
++            text: Tr.tr("Music particles")
++        }
++
++        ToggleRow {
++            first: true
++            text: Tr.tr("Particle visualizer")
++            subtext: Tr.tr("Make desktop particles respond to music")
++            checked: ParticleVisualizerSettings.particleVisualizerEnabled
++            onToggled: ParticleVisualizerSettings.particleVisualizerEnabled = checked
++        }
++
++        DialogRowButton {
++            id: particleMovementPicker
++
++            rootParent: root.flickable
++            icon: "animation"
++            label: Tr.tr("Movement: %1").arg(root.particleMovementName)
++            header: Tr.tr("Particle movement")
++            acceptLabel: Tr.tr("Apply")
++            enabled: ParticleVisualizerSettings.particleVisualizerEnabled
++            openHeight: Math.min(root.flickable.height * 0.72, 390)
++            property string draftMovement: ParticleVisualizerSettings.particleMovement
++
++            onOpenChanged: {
++                if (open)
++                    draftMovement = ParticleVisualizerSettings.particleMovement;
++            }
++
++            onAccepted: ParticleVisualizerSettings.particleMovement = draftMovement
++
++            content: Component {
++                ColumnLayout {
++                    spacing: Tokens.spacing.extraSmall
++
++                    Repeater {
++                        model: [
++                            { id: "random", title: Tr.tr("Random drift"), detail: Tr.tr("Free-flowing motion"), icon: "blur_on" },
++                            { id: "snow", title: Tr.tr("Snowfall"), detail: Tr.tr("Gentle fall with a soft sway"), icon: "ac_unit" },
++                            { id: "fire", title: Tr.tr("Fire rise"), detail: Tr.tr("Every dot lifts with the beat"), icon: "local_fire_department" }
++                        ]
++
++                        delegate: StyledRect {
++                            required property var modelData
++                            readonly property bool selected: particleMovementPicker.draftMovement === modelData.id
++
++                            Layout.fillWidth: true
++                            Layout.preferredHeight: 64
++                            radius: Tokens.rounding.medium
++                            color: selected
++                                ? Qt.alpha(Colours.palette.m3primaryContainer, 0.48)
++                                : Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.24)
++                            border.width: selected ? 1 : 0
++                            border.color: Qt.alpha(Colours.palette.m3primary, 0.72)
++
++                            StateLayer {
++                                color: Colours.palette.m3primary
++                                onClicked: particleMovementPicker.draftMovement = modelData.id
++                            }
++
++                            RowLayout {
++                                anchors.fill: parent
++                                anchors.leftMargin: Tokens.padding.medium
++                                anchors.rightMargin: Tokens.padding.medium
++                                spacing: Tokens.spacing.medium
++
++                                MaterialIcon {
++                                    text: modelData.icon
++                                    color: selected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
++                                    fontStyle: Tokens.font.icon.medium
++                                }
++
++                                ColumnLayout {
++                                    Layout.fillWidth: true
++                                    spacing: 0
++
++                                    StyledText {
++                                        Layout.fillWidth: true
++                                        text: modelData.title
++                                        color: selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
++                                        font: Tokens.font.body.medium
++                                        elide: Text.ElideRight
++                                    }
++
++                                    StyledText {
++                                        Layout.fillWidth: true
++                                        text: modelData.detail
++                                        color: Colours.palette.m3onSurfaceVariant
++                                        font: Tokens.font.body.small
++                                        elide: Text.ElideRight
++                                    }
++                                }
++
++                                MaterialIcon {
++                                    text: selected ? "check_circle" : ""
++                                    color: Colours.palette.m3primary
++                                    fontStyle: Tokens.font.icon.medium
++                                    opacity: selected ? 1 : 0
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++        }
++
++
++        DialogRowButton {
++            id: particleAppearancePicker
++
++            rootParent: root.flickable
++            icon: "auto_awesome"
++            label: Tr.tr("Appearance: %1").arg(root.particleAppearanceName)
++            header: Tr.tr("Particle appearance")
++            acceptLabel: Tr.tr("Apply")
++            enabled: ParticleVisualizerSettings.particleVisualizerEnabled
++            openHeight: Math.min(root.flickable.height * 0.8, 500)
++            property string draftAppearance: ParticleVisualizerSettings.particleAppearance
++
++            onOpenChanged: {
++                if (open)
++                    draftAppearance = ParticleVisualizerSettings.particleAppearance;
++            }
++
++            onAccepted: ParticleVisualizerSettings.particleAppearance = draftAppearance
++
++            content: Component {
++                ColumnLayout {
++                    spacing: Tokens.spacing.extraSmall
++
++                    Repeater {
++                        model: [
++                            { id: "dots", title: Tr.tr("Dots"), detail: Tr.tr("Soft glowing circles"), icon: "circle" },
++                            { id: "snowflake", title: Tr.tr("Snowflakes"), detail: Tr.tr("Bright, crisp flakes"), icon: "ac_unit" },
++                            { id: "hearts", title: Tr.tr("Hearts"), detail: Tr.tr("Soft glowing hearts"), icon: "favorite" },
++                            { id: "stars", title: Tr.tr("Stars"), detail: Tr.tr("Twinkling star shapes"), icon: "star" },
++                            { id: "binary", title: Tr.tr("0 and 1"), detail: Tr.tr("Green and red code symbols"), icon: "terminal" }
++                        ]
++
++                        delegate: StyledRect {
++                            required property var modelData
++                            readonly property bool selected: particleAppearancePicker.draftAppearance === modelData.id
++
++                            Layout.fillWidth: true
++                            Layout.preferredHeight: 58
++                            radius: Tokens.rounding.medium
++                            color: selected
++                                ? Qt.alpha(Colours.palette.m3primaryContainer, 0.48)
++                                : Qt.alpha(Colours.palette.m3surfaceContainerHigh, 0.24)
++                            border.width: selected ? 1 : 0
++                            border.color: Qt.alpha(Colours.palette.m3primary, 0.72)
++
++                            StateLayer {
++                                color: Colours.palette.m3primary
++                                onClicked: particleAppearancePicker.draftAppearance = modelData.id
++                            }
++
++                            RowLayout {
++                                anchors.fill: parent
++                                anchors.leftMargin: Tokens.padding.medium
++                                anchors.rightMargin: Tokens.padding.medium
++                                spacing: Tokens.spacing.medium
++
++                                MaterialIcon {
++                                    text: modelData.icon
++                                    color: selected ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
++                                    fontStyle: Tokens.font.icon.medium
++                                }
++
++                                ColumnLayout {
++                                    Layout.fillWidth: true
++                                    spacing: 0
++
++                                    StyledText {
++                                        Layout.fillWidth: true
++                                        text: modelData.title
++                                        color: selected ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurface
++                                        font: Tokens.font.body.medium
++                                        elide: Text.ElideRight
++                                    }
++
++                                    StyledText {
++                                        Layout.fillWidth: true
++                                        text: modelData.detail
++                                        color: Colours.palette.m3onSurfaceVariant
++                                        font: Tokens.font.body.small
++                                        elide: Text.ElideRight
++                                    }
++                                }
++
++                                MaterialIcon {
++                                    text: selected ? "check_circle" : ""
++                                    color: Colours.palette.m3primary
++                                    fontStyle: Tokens.font.icon.medium
++                                    opacity: selected ? 1 : 0
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++        }
++
++        ToggleRow {
++            text: Tr.tr("Wallpaper colors")
++            subtext: Tr.tr("Tint particles with the wallpaper palette")
++            checked: ParticleVisualizerSettings.particleColorsEnabled
++            enabled: ParticleVisualizerSettings.particleVisualizerEnabled
++            onToggled: ParticleVisualizerSettings.particleColorsEnabled = checked
++        }
++
++        ToggleRow {
++            text: Tr.tr("Random twinkle")
++            subtext: Tr.tr("Give each particle its own flicker")
++            checked: ParticleVisualizerSettings.particleTwinkleEnabled
++            enabled: ParticleVisualizerSettings.particleVisualizerEnabled
++            onToggled: ParticleVisualizerSettings.particleTwinkleEnabled = checked
++        }
++
++        ToggleRow {
++            last: true
++            text: Tr.tr("Beat glow")
++            subtext: Tr.tr("Brighten particles with the music")
++            checked: ParticleVisualizerSettings.particleBeatGlowEnabled
++            enabled: ParticleVisualizerSettings.particleVisualizerEnabled
++            onToggled: ParticleVisualizerSettings.particleBeatGlowEnabled = checked
++        }
++
++
+     }
+ }
